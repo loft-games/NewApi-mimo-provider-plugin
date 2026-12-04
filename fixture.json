@@ -1,0 +1,929 @@
+{
+  "cases": [
+    {
+      "name": "Speech uses the mapped MiMo model and translates the Alloy voice",
+      "hook": "convertRequest",
+      "args": [
+        {
+          "path": "/v1/audio/speech"
+        },
+        {
+          "model": "mimo-v2.5-tts",
+          "body": {
+            "model": "speech-alias",
+            "input": "Hello",
+            "voice": "alloy"
+          }
+        }
+      ],
+      "expected": {
+        "body": {
+          "model": "mimo-v2.5-tts",
+          "messages": [
+            {
+              "role": "assistant",
+              "content": "Hello"
+            }
+          ],
+          "audio": {
+            "format": "mp3",
+            "voice": "mimo_default"
+          },
+          "stream": false
+        },
+        "stream": false,
+        "state": {
+          "format": "mp3"
+        }
+      }
+    },
+    {
+      "name": "Speech maps PCM to pcm16 and requests SSE token usage",
+      "hook": "convertRequest",
+      "args": [
+        {
+          "path": "/v1/audio/speech"
+        },
+        {
+          "model": "mimo-v2.5-tts",
+          "body": {
+            "input": "Hello",
+            "voice": "mimo_default",
+            "response_format": "pcm",
+            "stream_format": "sse"
+          }
+        }
+      ],
+      "expected": {
+        "body": {
+          "model": "mimo-v2.5-tts",
+          "messages": [
+            {
+              "role": "assistant",
+              "content": "Hello"
+            }
+          ],
+          "audio": {
+            "format": "pcm16",
+            "voice": "mimo_default"
+          },
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          }
+        },
+        "stream": true,
+        "state": {
+          "format": "pcm"
+        }
+      }
+    },
+    {
+      "name": "Voice design sends the description before the speech text",
+      "hook": "convertRequest",
+      "args": [
+        {
+          "path": "/v1/audio/speech"
+        },
+        {
+          "model": "mimo-v2.5-tts-voicedesign",
+          "body": {
+            "input": "Hello",
+            "instructions": "  Calm and warm  "
+          }
+        }
+      ],
+      "expected": {
+        "body": {
+          "model": "mimo-v2.5-tts-voicedesign",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Calm and warm"
+            },
+            {
+              "role": "assistant",
+              "content": "Hello"
+            }
+          ],
+          "audio": {
+            "format": "mp3"
+          },
+          "stream": false
+        },
+        "stream": false,
+        "state": {
+          "format": "mp3"
+        }
+      }
+    },
+    {
+      "name": "Voice clone passes the sample as the voice",
+      "hook": "convertRequest",
+      "args": [
+        {
+          "path": "/v1/audio/speech"
+        },
+        {
+          "model": "mimo-v2.5-tts-voiceclone",
+          "body": {
+            "input": "Hello",
+            "ref_audio": "data:audio/mpeg;base64,SUQz",
+            "response_format": "wav"
+          }
+        }
+      ],
+      "expected": {
+        "body": {
+          "model": "mimo-v2.5-tts-voiceclone",
+          "messages": [
+            {
+              "role": "assistant",
+              "content": "Hello"
+            }
+          ],
+          "audio": {
+            "format": "wav",
+            "voice": "data:audio/mpeg;base64,SUQz"
+          },
+          "stream": false
+        },
+        "stream": false,
+        "state": {
+          "format": "wav"
+        }
+      }
+    },
+    {
+      "name": "Speech rejects a model from another route",
+      "hook": "convertRequest",
+      "args": [
+        {
+          "path": "/v1/audio/speech"
+        },
+        {
+          "model": "mimo-v2.5-asr",
+          "body": {
+            "input": "Hello",
+            "voice": "alloy"
+          }
+        }
+      ],
+      "expectedError": "Speech requires a MiMo TTS model and nonempty input"
+    },
+    {
+      "name": "Speech rejects whitespace-only input",
+      "hook": "convertRequest",
+      "args": [
+        {
+          "path": "/v1/audio/speech"
+        },
+        {
+          "model": "mimo-v2.5-tts",
+          "body": {
+            "input": " \t",
+            "voice": "alloy"
+          }
+        }
+      ],
+      "expectedError": "Speech requires a MiMo TTS model and nonempty input"
+    },
+    {
+      "name": "Speech rejects an unsupported output format",
+      "hook": "convertRequest",
+      "args": [
+        {
+          "path": "/v1/audio/speech"
+        },
+        {
+          "model": "mimo-v2.5-tts",
+          "body": {
+            "input": "Hello",
+            "voice": "alloy",
+            "response_format": "flac"
+          }
+        }
+      ],
+      "expectedError": "response_format must be mp3, wav or pcm"
+    },
+    {
+      "name": "Voice clone rejects unsupported reference audio",
+      "hook": "convertRequest",
+      "args": [
+        {
+          "path": "/v1/audio/speech"
+        },
+        {
+          "model": "mimo-v2.5-tts-voiceclone",
+          "body": {
+            "input": "Hello",
+            "ref_audio": "data:audio/ogg;base64,AAAA"
+          }
+        }
+      ],
+      "expectedError": "voice clone requires a WAV or MP3 ref_audio"
+    },
+    {
+      "name": "Transcriptions uses the mapped ASR model and inlines the multipart WAV",
+      "hook": "convertRequest",
+      "args": [
+        {
+          "path": "/v1/audio/transcriptions"
+        },
+        {
+          "model": "mimo-v2.5-asr",
+          "form": {
+            "fields": {
+              "model": "transcribe-alias",
+              "language": "zh"
+            },
+            "files": [
+              {
+                "field": "file",
+                "size": 128,
+                "filename": "sample.WAV",
+                "contentType": "application/octet-stream"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "body": {
+          "model": "mimo-v2.5-asr",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_audio",
+                  "input_audio": {
+                    "data": {
+                      "$file": "file",
+                      "encoding": "base64"
+                    },
+                    "format": "wav"
+                  }
+                }
+              ]
+            }
+          ],
+          "asr_options": {
+            "language": "zh"
+          },
+          "stream": false
+        },
+        "stream": false,
+        "state": {
+          "format": "json"
+        }
+      }
+    },
+    {
+      "name": "Transcriptions rejects an unsupported language",
+      "hook": "convertRequest",
+      "args": [
+        {
+          "path": "/v1/audio/transcriptions"
+        },
+        {
+          "model": "mimo-v2.5-asr",
+          "form": {
+            "fields": {
+              "language": "fr"
+            },
+            "files": [
+              {
+                "field": "file",
+                "size": 128,
+                "filename": "sample.WAV",
+                "contentType": "application/octet-stream"
+              }
+            ]
+          }
+        }
+      ],
+      "expectedError": "language must be auto, zh or en"
+    },
+    {
+      "name": "Transcriptions rejects repeated fields",
+      "hook": "convertRequest",
+      "args": [
+        {
+          "path": "/v1/audio/transcriptions"
+        },
+        {
+          "model": "mimo-v2.5-asr",
+          "form": {
+            "fields": {
+              "language": [
+                "zh",
+                "en"
+              ]
+            },
+            "files": [
+              {
+                "field": "file",
+                "size": 128,
+                "filename": "sample.WAV",
+                "contentType": "application/octet-stream"
+              }
+            ]
+          }
+        }
+      ],
+      "expectedError": "expects one value for language"
+    },
+    {
+      "name": "Transcriptions rejects audio above the Base64 limit",
+      "hook": "convertRequest",
+      "args": [
+        {
+          "path": "/v1/audio/transcriptions"
+        },
+        {
+          "model": "mimo-v2.5-asr",
+          "form": {
+            "fields": {},
+            "files": [
+              {
+                "field": "file",
+                "size": 7500001,
+                "filename": "sample.WAV",
+                "contentType": "application/octet-stream"
+              }
+            ]
+          }
+        }
+      ],
+      "expectedError": "audio must be nonempty and at most 10 MB in Base64"
+    },
+    {
+      "name": "Speech produces a binary MP3 response descriptor",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "path": "/v1/audio/speech",
+          "state": {
+            "format": "mp3"
+          }
+        },
+        {
+          "status": 200,
+          "body": "{\"choices\":[{\"message\":{\"audio\":{\"data\":\"SUQz\"}}}]}"
+        }
+      ],
+      "expected": {
+        "bodyBase64": "SUQz",
+        "contentType": "audio/mpeg"
+      }
+    },
+    {
+      "name": "Transcriptions returns OpenAI JSON with text and audio token usage",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "path": "/v1/audio/transcriptions",
+          "state": {
+            "format": "json"
+          }
+        },
+        {
+          "status": 200,
+          "body": "{\"choices\":[{\"message\":{\"content\":\"你好\"}}],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":3,\"total_tokens\":15,\"seconds\":9,\"prompt_tokens_details\":{\"audio_tokens\":9}}}"
+        }
+      ],
+      "expected": {
+        "body": {
+          "text": "你好",
+          "usage": {
+            "type": "tokens",
+            "input_tokens": 12,
+            "output_tokens": 3,
+            "total_tokens": 15,
+            "input_token_details": {
+              "audio_tokens": 9,
+              "text_tokens": 3
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Transcriptions preserves zero tokens for empty speech",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "path": "/v1/audio/transcriptions",
+          "state": {
+            "format": "json"
+          }
+        },
+        {
+          "status": 200,
+          "body": "{\"choices\":[{\"message\":{\"content\":\"\"}}],\"usage\":{\"prompt_tokens\":0,\"completion_tokens\":0,\"total_tokens\":0}}"
+        }
+      ],
+      "expected": {
+        "body": {
+          "text": "",
+          "usage": {
+            "type": "tokens",
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "total_tokens": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "Transcriptions omits inconsistent usage without losing the text",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "path": "/v1/audio/transcriptions",
+          "state": {
+            "format": "json"
+          }
+        },
+        {
+          "status": 200,
+          "body": "{\"choices\":[{\"message\":{\"content\":\"你好\"}}],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":3,\"total_tokens\":16}}"
+        }
+      ],
+      "expected": {
+        "body": {
+          "text": "你好"
+        }
+      }
+    },
+    {
+      "name": "Transcriptions returns plain text when requested",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "path": "/v1/audio/transcriptions",
+          "state": {
+            "format": "text"
+          }
+        },
+        {
+          "status": 200,
+          "body": "{\"choices\":[{\"message\":{\"content\":\"你好\"}}]}"
+        }
+      ],
+      "expected": {
+        "body": "你好",
+        "contentType": "text/plain; charset=utf-8"
+      }
+    },
+    {
+      "name": "Audio preserves the upstream rate limit status",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "path": "/v1/audio/speech",
+          "state": {
+            "format": "mp3"
+          }
+        },
+        {
+          "status": 429,
+          "body": "{\"error\":{\"message\":\"Rate limited\"}}"
+        }
+      ],
+      "expected": {
+        "error": {
+          "status": 429,
+          "message": "MiMo rejected the audio request",
+          "type": "invalid_request_error"
+        }
+      }
+    },
+    {
+      "name": "Audio preserves the upstream server failure status",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "path": "/v1/audio/transcriptions",
+          "state": {
+            "format": "json"
+          }
+        },
+        {
+          "status": 503,
+          "body": "{\"error\":{\"message\":\"Unavailable\"}}"
+        }
+      ],
+      "expected": {
+        "error": {
+          "status": 503,
+          "message": "MiMo rejected the audio request",
+          "type": "server_error"
+        }
+      }
+    },
+    {
+      "name": "Audio maps an unexpected redirect to a gateway error",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "path": "/v1/audio/speech",
+          "state": {
+            "format": "mp3"
+          }
+        },
+        {
+          "status": 307,
+          "body": ""
+        }
+      ],
+      "expected": {
+        "error": {
+          "status": 502,
+          "message": "MiMo rejected the audio request",
+          "type": "server_error"
+        }
+      }
+    },
+    {
+      "name": "Audio detects an error payload under HTTP 200",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "path": "/v1/audio/speech",
+          "state": {
+            "format": "mp3"
+          }
+        },
+        {
+          "status": 200,
+          "body": "{\"error\":{\"message\":\"Audio failed\"}}"
+        }
+      ],
+      "expected": {
+        "error": {
+          "status": 502,
+          "message": "MiMo returned an audio error",
+          "type": "server_error"
+        }
+      }
+    },
+    {
+      "name": "Audio rejects an invalid JSON response",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "path": "/v1/audio/transcriptions",
+          "state": {
+            "format": "json"
+          }
+        },
+        {
+          "status": 200,
+          "body": "<html>Unavailable</html>"
+        }
+      ],
+      "expected": {
+        "error": {
+          "status": 502,
+          "message": "MiMo returned an invalid audio response",
+          "type": "server_error"
+        }
+      }
+    },
+    {
+      "name": "Speech rejects a successful response missing its audio",
+      "hook": "convertResponse",
+      "args": [
+        {
+          "path": "/v1/audio/speech",
+          "state": {
+            "format": "mp3"
+          }
+        },
+        {
+          "status": 200,
+          "body": "{\"choices\":[{\"message\":{\"content\":\"Hello\"}}]}"
+        }
+      ],
+      "expected": {
+        "error": {
+          "status": 502,
+          "message": "MiMo returned no speech audio",
+          "type": "server_error"
+        }
+      }
+    },
+    {
+      "name": "Speech SSE emits the audio delta",
+      "hook": "convertStreamEvent",
+      "args": [
+        {
+          "path": "/v1/audio/speech",
+          "state": {
+            "format": "pcm"
+          }
+        },
+        {
+          "data": "{\"choices\":[{\"delta\":{\"audio\":{\"data\":\"AAE=\"}}}]}"
+        }
+      ],
+      "expected": {
+        "events": [
+          {
+            "event": "speech.audio.delta",
+            "data": {
+              "type": "speech.audio.delta",
+              "audio": "AAE="
+            }
+          }
+        ],
+        "state": {
+          "format": "pcm",
+          "audioSeen": true
+        }
+      }
+    },
+    {
+      "name": "Speech SSE records a standalone usage frame",
+      "hook": "convertStreamEvent",
+      "args": [
+        {
+          "path": "/v1/audio/speech",
+          "state": {
+            "format": "pcm",
+            "audioSeen": true
+          }
+        },
+        {
+          "data": "{\"choices\":[],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":3,\"total_tokens\":15}}"
+        }
+      ],
+      "expected": {
+        "state": {
+          "format": "pcm",
+          "audioSeen": true,
+          "usage": {
+            "input_tokens": 12,
+            "output_tokens": 3,
+            "total_tokens": 15
+          }
+        }
+      }
+    },
+    {
+      "name": "Speech SSE finishes with the recorded token usage",
+      "hook": "convertStreamEvent",
+      "args": [
+        {
+          "path": "/v1/audio/speech",
+          "state": {
+            "format": "pcm",
+            "audioSeen": true,
+            "usage": {
+              "input_tokens": 12,
+              "output_tokens": 3,
+              "total_tokens": 15
+            }
+          }
+        },
+        {
+          "data": "[DONE]"
+        }
+      ],
+      "expected": {
+        "events": [
+          {
+            "event": "speech.audio.done",
+            "data": {
+              "type": "speech.audio.done",
+              "usage": {
+                "input_tokens": 12,
+                "output_tokens": 3,
+                "total_tokens": 15
+              }
+            }
+          }
+        ],
+        "state": {
+          "finished": true
+        }
+      }
+    },
+    {
+      "name": "Speech SSE ignores an unknown upstream event",
+      "hook": "convertStreamEvent",
+      "args": [
+        {
+          "path": "/v1/audio/speech",
+          "state": {
+            "format": "pcm"
+          }
+        },
+        {
+          "event": "vendor.future",
+          "data": "{\"type\":\"vendor.future\"}"
+        }
+      ],
+      "expected": {}
+    },
+    {
+      "name": "Speech SSE treats an upstream error frame as a failure",
+      "hook": "convertStreamEvent",
+      "args": [
+        {
+          "path": "/v1/audio/speech",
+          "state": {
+            "format": "pcm",
+            "audioSeen": true
+          }
+        },
+        {
+          "data": "{\"error\":{\"message\":\"Interrupted\"}}"
+        }
+      ],
+      "expected": {
+        "error": {
+          "status": 502,
+          "message": "MiMo returned a speech stream error",
+          "type": "server_error"
+        }
+      }
+    },
+    {
+      "name": "Speech SSE rejects completion with missing token usage",
+      "hook": "convertStreamEvent",
+      "args": [
+        {
+          "path": "/v1/audio/speech",
+          "state": {
+            "format": "pcm",
+            "audioSeen": true
+          }
+        },
+        {
+          "data": "[DONE]"
+        }
+      ],
+      "expected": {
+        "error": {
+          "status": 502,
+          "message": "MiMo ended the speech stream without audio or usage",
+          "type": "server_error"
+        }
+      }
+    },
+    {
+      "name": "Speech SSE fails if the upstream closes before the end marker",
+      "hook": "convertStreamEvent",
+      "args": [
+        {
+          "path": "/v1/audio/speech",
+          "state": {
+            "format": "pcm",
+            "audioSeen": true,
+            "usage": {
+              "input_tokens": 12,
+              "output_tokens": 3,
+              "total_tokens": 15
+            }
+          }
+        },
+        {
+          "done": true
+        }
+      ],
+      "expected": {
+        "error": {
+          "status": 502,
+          "message": "MiMo speech stream closed before its end marker",
+          "type": "server_error"
+        }
+      }
+    },
+    {
+      "name": "Configured pay-as-you-go selects the account balance route",
+      "hook": "buildBalanceRequest",
+      "args": [
+        {
+          "apiKey": "tp-fixture",
+          "config": {
+            "upstreamType": "pay_as_you_go"
+          }
+        }
+      ],
+      "expected": {
+        "path": "/v1/platform/balance",
+        "headers": {
+          "Authorization": "Bearer tp-fixture"
+        },
+        "state": {
+          "type": "pay_as_you_go"
+        }
+      }
+    },
+    {
+      "name": "An existing channel with a Token Plan key selects the quota route",
+      "hook": "buildBalanceRequest",
+      "args": [
+        {
+          "apiKey": "tp-fixture"
+        }
+      ],
+      "expected": {
+        "path": "/v1/platform/token_plan",
+        "headers": {
+          "Authorization": "Bearer tp-fixture"
+        },
+        "state": {
+          "type": "token_plan"
+        }
+      }
+    },
+    {
+      "name": "Pay-as-you-go balance subtracts frozen funds",
+      "hook": "parseBalance",
+      "args": [
+        {
+          "state": {
+            "type": "pay_as_you_go"
+          }
+        },
+        {
+          "status": 200,
+          "body": "{\"object\":\"balance\",\"is_available\":true,\"balance_infos\":[{\"currency\":\"CNY\",\"total_available\":\"20.00\",\"frozen_balance\":\"7.65\"}]}"
+        }
+      ],
+      "expected": {
+        "amount": 12.35,
+        "currency": "CNY"
+      }
+    },
+    {
+      "name": "Token Plan reports zero usage, a credit limit and the reset timestamp",
+      "hook": "parseBalance",
+      "args": [
+        {
+          "state": {
+            "type": "token_plan"
+          }
+        },
+        {
+          "status": 200,
+          "body": "{\"object\":\"token_plan\",\"quota\":{\"used_credits\":0,\"total_credits\":500},\"period\":{\"end_at\":\"2030-01-01T00:00:00Z\"}}"
+        }
+      ],
+      "expected": {
+        "windows": [
+          {
+            "name": {
+              "en": "Token Plan",
+              "zh": "Token Plan 套餐"
+            },
+            "used": 0,
+            "limit": 500,
+            "unit": "credits",
+            "resetAt": 1893456000
+          }
+        ]
+      }
+    },
+    {
+      "name": "Token Plan reports an upstream authentication failure",
+      "hook": "parseBalance",
+      "args": [
+        {
+          "state": {
+            "type": "token_plan"
+          }
+        },
+        {
+          "status": 401,
+          "body": "{\"error\":{\"message\":\"Unauthorized\"}}"
+        }
+      ],
+      "expected": {
+        "error": "MiMo Token Plan quota lookup failed. Check the upstream type, Base URL and API key"
+      }
+    },
+    {
+      "name": "Token Plan rejects an unknown upstream balance object",
+      "hook": "parseBalance",
+      "args": [
+        {
+          "state": {
+            "type": "token_plan"
+          }
+        },
+        {
+          "status": 200,
+          "body": "{\"object\":\"future_plan\",\"quota\":{\"used_credits\":0,\"total_credits\":500},\"period\":{\"end_at\":\"2030-01-01T00:00:00Z\"}}"
+        }
+      ],
+      "expected": {
+        "error": "MiMo Token Plan quota response is missing credit or period fields"
+      }
+    }
+  ]
+}
